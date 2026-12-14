@@ -9,7 +9,6 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-# revision identifiers, used by Alembic.
 revision = '001'
 down_revision = None
 branch_labels = None
@@ -17,17 +16,29 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Создаем перечисления (Enums)
-    booking_status = postgresql.ENUM('pending', 'confirmed', 'completed', 'cancelled', name='bookingstatus', create_type=False)
-    booking_status.create(op.get_bind(), checkfirst=True)
-    
-    notification_type = postgresql.ENUM('confirmation', 'reminder_24h', 'reminder_1h', 'cancellation', name='notificationtype', create_type=False)
-    notification_type.create(op.get_bind(), checkfirst=True)
-    
-    notification_status = postgresql.ENUM('pending', 'sent', 'failed', name='notificationstatus', create_type=False)
-    notification_status.create(op.get_bind(), checkfirst=True)
+    # 1. Идемпотентное создание ENUM-типов через DO-блоки
+    op.execute("""
+        DO $$ BEGIN
+            CREATE TYPE bookingstatus AS ENUM ('pending', 'confirmed', 'completed', 'cancelled');
+        EXCEPTION WHEN duplicate_object THEN NULL;
+        END $$;
+    """)
 
-    # Таблица employees
+    op.execute("""
+        DO $$ BEGIN
+            CREATE TYPE notificationtype AS ENUM ('confirmation', 'reminder_24h', 'reminder_1h', 'cancellation');
+        EXCEPTION WHEN duplicate_object THEN NULL;
+        END $$;
+    """)
+
+    op.execute("""
+        DO $$ BEGIN
+            CREATE TYPE notificationstatus AS ENUM ('pending', 'sent', 'failed');
+        EXCEPTION WHEN duplicate_object THEN NULL;
+        END $$;
+    """)
+
+    # 2. Таблица employees
     op.create_table('employees',
         sa.Column('id', postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column('name', sa.String(length=100), nullable=False),
@@ -38,7 +49,7 @@ def upgrade() -> None:
         sa.UniqueConstraint('telegram_id')
     )
 
-    # Таблица services
+    # 3. Таблица services
     op.create_table('services',
         sa.Column('id', postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column('name', sa.String(length=100), nullable=False),
@@ -48,7 +59,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint('id')
     )
 
-    # Таблица clients
+    # 4. Таблица clients
     op.create_table('clients',
         sa.Column('id', postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column('telegram_user_id', sa.BigInteger(), nullable=False),
@@ -60,7 +71,7 @@ def upgrade() -> None:
         sa.UniqueConstraint('telegram_user_id')
     )
 
-    # Таблица bookings
+    # 5. Таблица bookings
     op.create_table('bookings',
         sa.Column('id', postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column('client_id', postgresql.UUID(as_uuid=True), nullable=False),
@@ -68,7 +79,7 @@ def upgrade() -> None:
         sa.Column('service_id', postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column('start_time', sa.DateTime(), nullable=False),
         sa.Column('end_time', sa.DateTime(), nullable=False),
-        sa.Column('status', sa.Enum('pending', 'confirmed', 'completed', 'cancelled', name='bookingstatus'), nullable=True),
+        sa.Column('status', postgresql.ENUM('pending', 'confirmed', 'completed', 'cancelled', name='bookingstatus', create_type=False), nullable=True),
         sa.Column('created_at', sa.DateTime(), nullable=True),
         sa.ForeignKeyConstraint(['client_id'], ['clients.id'], ),
         sa.ForeignKeyConstraint(['employee_id'], ['employees.id'], ),
@@ -78,13 +89,13 @@ def upgrade() -> None:
     op.create_index('ix_bookings_start_time', 'bookings', ['start_time'])
     op.create_index('ix_bookings_employee_id', 'bookings', ['employee_id'])
 
-    # Таблица notifications
+    # 6. Таблица notifications
     op.create_table('notifications',
         sa.Column('id', postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column('booking_id', postgresql.UUID(as_uuid=True), nullable=False),
-        sa.Column('type', sa.Enum('confirmation', 'reminder_24h', 'reminder_1h', 'cancellation', name='notificationtype'), nullable=False),
+        sa.Column('type', postgresql.ENUM('confirmation', 'reminder_24h', 'reminder_1h', 'cancellation', name='notificationtype', create_type=False), nullable=False),
         sa.Column('sent_at', sa.DateTime(), nullable=True),
-        sa.Column('status', sa.Enum('pending', 'sent', 'failed', name='notificationstatus'), nullable=True),
+        sa.Column('status', postgresql.ENUM('pending', 'sent', 'failed', name='notificationstatus', create_type=False), nullable=True),
         sa.ForeignKeyConstraint(['booking_id'], ['bookings.id'], ),
         sa.PrimaryKeyConstraint('id')
     )
@@ -98,8 +109,6 @@ def downgrade() -> None:
     op.drop_table('clients')
     op.drop_table('services')
     op.drop_table('employees')
-    
-    # Удаление Enum типов (опционально, но полезно для чистоты)
     op.execute("DROP TYPE IF EXISTS bookingstatus")
     op.execute("DROP TYPE IF EXISTS notificationtype")
     op.execute("DROP TYPE IF EXISTS notificationstatus")
