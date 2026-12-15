@@ -148,7 +148,7 @@ async def start_booking(event: Message | CallbackQuery, state: FSMContext):
         await event.answer(msg_text, reply_markup=get_services_keyboard(services), parse_mode="HTML")
 
 @router.callback_query(BookingStates.waiting_for_service)
-async def process_service(callback: CallbackQuery, callback_data, state: FSMContext):
+async def process_service(callback: CallbackQuery, state: FSMContext):
     # Извлекаем ID из callback_data (предполагается формат "service:{id}")
     # В вашем keyboards/inline.py используется ServiceCallback, здесь упростим парсинг
     service_id = callback.data.split(":")[1] if ":" in callback.data else callback.data
@@ -180,7 +180,7 @@ async def process_service(callback: CallbackQuery, callback_data, state: FSMCont
     await callback.answer()
 
 @router.callback_query(BookingStates.waiting_for_employee)
-async def process_employee(callback: CallbackQuery, callback_data, state: FSMContext):
+async def process_employee(callback: CallbackQuery, state: FSMContext):
     employee_id = callback.data.split(":")[1] if ":" in callback.data else callback.data
     await state.update_data(employee_id=employee_id)
     await state.set_state(BookingStates.waiting_for_date)
@@ -196,7 +196,7 @@ async def process_employee(callback: CallbackQuery, callback_data, state: FSMCon
     await callback.answer()
 
 @router.callback_query(BookingStates.waiting_for_date)
-async def process_date(callback: CallbackQuery, callback_data, state: FSMContext):
+async def process_date(callback: CallbackQuery, state: FSMContext):
     # Парсим дату из callback (формат зависит от вашей клавиатуры, предполагаем YYYY-MM-DD)
     date_str = callback.data.split(":")[1] if ":" in callback.data else callback.data
     try:
@@ -228,7 +228,7 @@ async def process_date(callback: CallbackQuery, callback_data, state: FSMContext
     await callback.answer()
 
 @router.callback_query(BookingStates.waiting_for_time)
-async def process_time(callback: CallbackQuery, callback_data, state: FSMContext):
+async def process_time(callback: CallbackQuery, state: FSMContext):
     time_str = callback.data.split(":")[1] if ":" in callback.data else callback.data
     try:
         selected_time = datetime.fromisoformat(time_str)
@@ -433,3 +433,35 @@ async def show_history(message: Message):
             text += f"{status_emoji} {b.start_time.strftime('%d.%m.%Y %H:%M')} — {b.status.value}\n"
             
     await message.answer(text, parse_mode="HTML")
+# Хендлеры для кнопок ReplyKeyboard (без слэша)
+@router.message(F.text == "📝 Записаться")
+async def btn_book(message: Message, state: FSMContext):
+    await start_booking(message, state)
+
+@router.message(F.text == "📋 Мои записи")
+async def btn_my_bookings(message: Message, state: FSMContext):
+    await show_my_bookings(message, state)
+
+@router.message(F.text == "🕰 История")
+async def btn_history(message: Message):
+    await show_history(message)
+
+@router.message(F.text == "ℹ️ Помощь")
+async def btn_help(message: Message):
+    await cmd_help(message)
+
+# --- Кнопки меню (inline-клавиатура): callback-обёртки ---
+@router.callback_query(F.data == "history")
+async def cb_history(callback: CallbackQuery):
+    await show_history(callback.message)
+    await callback.answer()
+
+@router.callback_query(F.data == "help")
+async def cb_help(callback: CallbackQuery):
+    await cmd_help(callback.message)
+    await callback.answer()
+
+@router.callback_query(F.data == "start")
+async def cb_start(callback: CallbackQuery, state: FSMContext):
+    await cmd_start(callback.message, state)
+    await callback.answer()

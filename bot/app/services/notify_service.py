@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.models import Booking, Notification, NotificationType, NotificationStatus, Employee, Client, Service
+from app.models.models import Booking, Notification, NotificationType, NotificationStatus, Employee, Client, Service, BookingStatus
 from app.core.database import async_session
 
 logger = logging.getLogger(__name__)
