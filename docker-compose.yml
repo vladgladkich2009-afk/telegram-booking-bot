@@ -43,6 +43,7 @@ services:
     container_name: booking_bot
     env_file:
       - .env
+    entrypoint: ["python", "-m", "app.main"]
     volumes:
       - ./bot:/app
     depends_on:

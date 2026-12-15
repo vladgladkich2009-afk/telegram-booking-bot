@@ -9,6 +9,7 @@ from app.core.database import get_session
 from app.models.models import Service, Booking, BookingStatus, Client
 from app.states import AdminStates
 from app.keyboards.admin import (
+    AdminServiceCallback,
     get_admin_menu_keyboard, get_services_admin_keyboard, get_back_to_admin_menu_keyboard
 )
 
