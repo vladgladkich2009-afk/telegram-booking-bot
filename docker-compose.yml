@@ -44,6 +44,7 @@ services:
     env_file:
       - .env
     entrypoint: ["python", "-m", "app.main"]
+    network_mode: host
     volumes:
       - ./bot:/app
     depends_on:
